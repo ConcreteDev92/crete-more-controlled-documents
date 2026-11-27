@@ -27,7 +27,7 @@ jobs:
         run: |
           if [ ! -s concrete-failures.mp4 ]; then
             curl --fail --location --retry 3 'https://at.adobe.com/PewUHugFypVDNzwr' -o concrete-failures.mp4
-            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 concrete-failures.mp4 | grep -q h264
+            echo '767092762a4476a0bfefd55f1d630b2a12e6c6bb9bc380955b487e3cb3b05f02  concrete-failures.mp4' | sha256sum --check
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add concrete-failures.mp4
