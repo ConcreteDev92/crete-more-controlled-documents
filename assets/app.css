@@ -17,3 +17,12 @@ code{display:block;word-break:break-all;background:#f5f5f5;border:1px solid #ccc
 @media print{html,body,*{display:none!important}}@media(max-width:760px){main{padding:8px}.paper{padding:24px 16px;font-size:13px}.paper h1{font-size:18px}.paper .eq{font-size:15px}.viewerbar{font-size:12px}}
 
 .recipient-card{border:1px solid #ccc;border-radius:6px;padding:16px;margin:12px 0;min-width:0;background:#fff}.recipient-email{font-size:16px;font-weight:700;overflow-wrap:anywhere;margin:0 0 4px}.recipient-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.recipient-actions .btn{max-width:100%;white-space:normal;text-align:left}.recipient-license{background:#f6f6f6;border:1px solid #ddd;padding:12px;margin:12px 0;min-width:0}.recipient-license-status{font-weight:700;margin:0 0 8px}.recipient-license code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;max-width:100%}.recipient-extras{border-top:1px solid #ddd;padding-top:12px}.recipient-extras summary{font-weight:700;cursor:pointer}.recipient-extras input[type=file]{max-width:100%;margin:8px 0}.recipient-extras button{margin:4px 4px 4px 0;max-width:100%;white-space:normal}
+
+/* Responsive admin and protected-document layout */
+main,.card,.field,#app,#preview_doc{min-width:0;max-width:100%}
+main{max-width:1050px;width:100%}
+.field input,.field textarea{min-width:0;max-width:100%;width:100%}
+a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:center;margin:3px 0;text-decoration:none}
+#preview_doc{overflow:auto}#preview_doc iframe{display:block;max-width:100%;width:100%;border:1px solid #aaa}
+.card p,.card h2,.card h3{overflow-wrap:anywhere}.card pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){main{padding:12px}h1{font-size:clamp(24px,7vw,32px);line-height:1.2;overflow-wrap:anywhere}.card{padding:14px;margin:12px 0}.card h2{font-size:21px}#app .card:first-child a.btn,#app .card:first-child button.btn{display:flex;width:100%;margin:8px 0;min-height:44px}.recipient-actions{flex-direction:column;align-items:stretch}.recipient-actions .btn{text-align:center}.field input,.field textarea{font-size:16px}.recipient-card{padding:12px}}
