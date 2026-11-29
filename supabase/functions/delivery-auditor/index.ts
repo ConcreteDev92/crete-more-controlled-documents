@@ -165,7 +165,12 @@ Deno.serve(async(req)=>{
  const result=await db.auth.admin.generateLink({type:"magiclink",email:target,options:{redirectTo:redirect}});
  const link=result.data?.properties?.action_link;
  if(result.error||!link)return emailFailure("Invitation link generation failed.");
- const bodyText="You have been invited to access the Delivery Auditor. Open this private link to verify your email. If you have not set a password, you will create one before reviewing the required agreements:\r\n\r\n"+link;
+ const bodyText=[
+ "You have been invited to access the Delivery Auditor.",
+ "Each user is limited to one download of each available software item. Download each file directly to the device you will use for data entry and save it in a secure location on that device.",
+ "Open this private link to verify your email. If you have not set a password, you will create one before reviewing the required agreements:",
+ link
+ ].join("\r\n\r\n");
  const mime=[
  "From: Concrete Failure Research <"+sender+">",
  "To: <"+target+">",
