@@ -11,8 +11,8 @@ The protected technical bulletin was revised September 2026 to be less formula-d
 - The confidential technical document is **not** stored in this repository.
 
 ## GitHub Pages
-- Recipient: `https://stallcon.github.io/crete-more-controlled-documents/?t=<token>`
-- Admin: `https://stallcon.github.io/crete-more-controlled-documents/admin.html`
+- Recipient: `https://concretedev92.github.io/crete-more-controlled-documents/?t=<token>`
+- Admin: `https://concretedev92.github.io/crete-more-controlled-documents/admin.html`
 
 ## Important limitation
 Browser controls can block printing/download/copy and common screenshot shortcuts, but no ordinary browser can absolutely prevent OS-level screenshots or external cameras.

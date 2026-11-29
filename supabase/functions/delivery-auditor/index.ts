@@ -1,5 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.4";
-const origin="https://stallcon.github.io";
+const origin="https://concretedev92.github.io";
 const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store"};
 const j=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,"Content-Type":"application/json"}});
 const hash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -161,7 +161,7 @@ Deno.serve(async(req)=>{
  const token=await tokenResponse.json().catch(()=>({}));
  if(!tokenResponse.ok||typeof token.access_token!=="string"||!token.access_token)
  return emailFailure("Gmail authorization failed. Check the OAuth credentials (Google "+tokenResponse.status+").");
- const redirect="https://stallcon.github.io/crete-more-controlled-documents/delivery-auditor.html";
+ const redirect=origin+"/crete-more-controlled-documents/delivery-auditor.html";
  const result=await db.auth.admin.generateLink({type:"magiclink",email:target,options:{redirectTo:redirect}});
  const link=result.data?.properties?.action_link;
  if(result.error||!link)return emailFailure("Invitation link generation failed.");
