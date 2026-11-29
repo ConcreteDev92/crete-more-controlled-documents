@@ -142,15 +142,55 @@ Deno.serve(async(req)=>{
  check(await db.from("zw_da_invites").upsert({email:target,enabled:action!=="revoke"}));
  if(action==="revoke"){check(await db.from("zw_da_licenses").update({enabled:false}).eq("email",target));check(await db.from("zw_da_access").update({approved:false}).eq("email",target));return j({ok:true});}
  if(action==="authorize")return j({ok:true});
+ const sender="crete.morellc@gmail.com";
+ const clientId=Deno.env.get("GMAIL_CLIENT_ID");
+ const clientSecret=Deno.env.get("GMAIL_CLIENT_SECRET");
+ const refreshToken=Deno.env.get("GMAIL_REFRESH_TOKEN");
+ const emailFailure=(message:string)=>j({ok:true,email_sent:false,message:"Recipient authorized. "+message});
+ if(!clientId||!clientSecret||!refreshToken)
+ return emailFailure("Gmail invitation sending needs OAuth setup.");
+ // The To header must contain exactly one mailbox.
+ if(/[<>,:;()\[\]"\\\u0000-\u001f\u007f]/.test(target))
+ return emailFailure("Enter a single email address to send an invitation.");
+ try {
+ const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{
+ method:"POST",
+ body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,grant_type:"refresh_token"}),
+ signal:AbortSignal.timeout(10000)
+ });
+ const token=await tokenResponse.json().catch(()=>({}));
+ if(!tokenResponse.ok||typeof token.access_token!=="string"||!token.access_token)
+ return emailFailure("Gmail authorization failed. Check the OAuth credentials (Google "+tokenResponse.status+").");
  const redirect="https://stallcon.github.io/crete-more-controlled-documents/delivery-auditor.html";
- // Generate a verified-email magic link without relying on the default confirmation email template.
  const result=await db.auth.admin.generateLink({type:"magiclink",email:target,options:{redirectTo:redirect}});
- if(result.error)return j({ok:true,email_sent:false,message:"Email authorized; invitation link generation failed."});
- const link=result.data.properties.action_link;
- const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+Deno.env.get("RESEND_API_KEY"),"Content-Type":"application/json"},body:JSON.stringify({from:Deno.env.get("FROM_EMAIL"),to:[target],subject:"Zachary West — Delivery Auditor invitation",text:"You have been invited to access the Delivery Auditor. Open this private link to verify your email and sign the required agreements: "+link})});
+ const link=result.data?.properties?.action_link;
+ if(result.error||!link)return emailFailure("Invitation link generation failed.");
+ const bodyText="You have been invited to access the Delivery Auditor. Open this private link to sign in and review the required agreements:\r\n\r\n"+link;
+ const mime=[
+ "From: Concrete Failure Research <"+sender+">",
+ "To: <"+target+">",
+ "Subject: Delivery Auditor invitation",
+ "MIME-Version: 1.0",
+ "Content-Type: text/plain; charset=UTF-8",
+ "Content-Transfer-Encoding: base64",
+ "",
+ (b64(bodyText).match(/.{1,76}/g)||[]).join("\r\n")
+ ].join("\r\n");
+ const raw=b64(mime).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+ const sent=await fetch("https://gmail.googleapis.com/gmail/v1/users/"+encodeURIComponent(sender)+"/messages/send",{
+ method:"POST",
+ headers:{Authorization:"Bearer "+token.access_token,"Content-Type":"application/json"},
+ body:JSON.stringify({raw}),
+ signal:AbortSignal.timeout(10000)
+ });
  const provider=await sent.json().catch(()=>({}));
- if(!sent.ok){const reason=String(provider.message||provider.name||"Email provider rejected the request").replace(/https?:\/\/\S+/g,"[link omitted]").slice(0,500);return j({ok:true,email_sent:false,message:"Recipient authorized, but email failed (Resend "+sent.status+"): "+reason});}
- return j({ok:true,email_sent:true,message:"Invitation accepted by email provider.",delivery_id:provider.id||null});
+ if(!sent.ok)return emailFailure("Gmail rejected the invitation (Google "+sent.status+").");
+ if(typeof provider.id!=="string"||!provider.id)
+ return emailFailure("Gmail did not return a message ID. Check Sent before retrying.");
+ return j({ok:true,email_sent:true,message:"Invitation accepted by Gmail.",delivery_id:provider.id});
+ }catch{
+ return emailFailure("Invitation sending could not be confirmed. Check Gmail Sent before retrying.");
+ }
  }
  const invite=check(await db.from("zw_da_invites").select("enabled").eq("email",email).maybeSingle());
  if(!invite?.enabled)return j({approved:false,registered:false});
