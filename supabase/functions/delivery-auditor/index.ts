@@ -165,7 +165,7 @@ Deno.serve(async(req)=>{
  const result=await db.auth.admin.generateLink({type:"magiclink",email:target,options:{redirectTo:redirect}});
  const link=result.data?.properties?.action_link;
  if(result.error||!link)return emailFailure("Invitation link generation failed.");
- const bodyText="You have been invited to access the Delivery Auditor. Open this private link to sign in and review the required agreements:\r\n\r\n"+link;
+ const bodyText="You have been invited to access the Delivery Auditor. Open this private link to verify your email. If you have not set a password, you will create one before reviewing the required agreements:\r\n\r\n"+link;
  const mime=[
  "From: Concrete Failure Research <"+sender+">",
  "To: <"+target+">",
@@ -194,6 +194,11 @@ Deno.serve(async(req)=>{
  }
  const invite=check(await db.from("zw_da_invites").select("enabled").eq("email",email).maybeSingle());
  if(!invite?.enabled)return j({approved:false,registered:false});
+ const hasPassword=check(await db.rpc("zw_da_has_login_password",{account_id:user.id}));
+ if(hasPassword!==true){
+ if(action==="register"||action==="status")return j({approved:true,password_required:true});
+ return j({error:"Create your password before continuing."},403);
+ }
  check(await db.from("zw_da_access").upsert({user_id:user.id,email,approved:true,approved_at:new Date().toISOString()},{onConflict:"user_id"}));
  let signed=check(await db.from("zw_da_signatures").select("*").eq("user_id",user.id).eq("version",version).maybeSingle());
  if(action==="status"||action==="register")return j({license:signed&&signed.email===email?await recipientLicense(check(await db.from("zw_da_licenses").select("enabled,expires_at,issued_at,key_ciphertext").eq("user_id",user.id).eq("email",email).maybeSingle())):null,extra_files:signed&&signed.email===email?check(await db.from("zw_da_extra_files").select("id,filename,size_bytes,downloaded_at").eq("email",email).eq("enabled",true).order("created_at",{ascending:false})):[],approved:true,signed:!!signed,version,nda,use,nda_hash:await hash(nda),use_hash:await hash(use),email_status:signed?.email_status,downloads:signed?check(await db.from("zw_da_downloads").select("asset").eq("user_id",user.id)):[]});
