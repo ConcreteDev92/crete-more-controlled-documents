@@ -26,8 +26,8 @@ if(current.password_required){
   $('passwordSetup').hidden=false;
   return;
 }
-if(preview){current.signed=previewSigned;$('license').hidden=true;$('notification').textContent='Administrator preview — no real signature or download allowance used.';}$('state').textContent=current.approved?(current.signed?'Agreements executed.':'Approved — sign both agreements.'):'Access restricted. Ask the administrator to authorize your email.';if(current.approved&&!current.signed){delete $('portalContent').dataset.view;$('introVideo').pause();$('researchIntro').hidden=true;$('portalContent').hidden=false;$('nda').textContent=current.nda;$('use').textContent=current.use;$('agreements').hidden=false}if(current.approved&&current.signed){const entering=$('portalContent').dataset.view!=='documents';$('introVideo').pause();$('researchIntro').hidden=true;$('portalContent').hidden=false;$('portalContent').dataset.view='documents';$('files').hidden=false;renderLicense();if(entering)$('files').scrollIntoView({block:'start'});$('webAuditor').disabled=preview||current.license?.enabled!==true||current.license?.expired!==false;
-$('webAuditorHelp').textContent=preview?'Web Auditor launch requires a licensed recipient session.':$('webAuditor').disabled?'Activate your license to open Delivery Auditor.':'If Sites prompts for sign-in, use your authorized research email.';$('notification').textContent=preview?'Administrator preview — no real signature or download allowance used.':'Administrator email status: '+(current.email_status||'pending');renderExtras((current.extra_files||[]).filter(x=>!x.downloaded_at&&x.filename?.trim().toLowerCase()!=='delivery audit for distribution.xlsm'));$('noDownloads').hidden=!($('bulletin').hidden&&$('instructions').hidden&&$('extraDownloads').hidden)}if(!preview){try{await admin()}catch{}}}
+if(preview){current.signed=previewSigned;$('license').hidden=true;$('notification').textContent='Administrator preview — no real signature or download allowance used.';}$('state').textContent=current.approved?(current.signed?'Agreements executed.':'Approved — sign both agreements.'):'Access restricted. Ask the administrator to authorize your email.';if(current.approved&&!current.signed){delete $('portalContent').dataset.view;$('introVideo').pause();$('researchIntro').hidden=true;$('portalContent').hidden=false;$('nda').textContent=current.nda;$('use').textContent=current.use;$('agreements').hidden=false}if(current.approved&&current.signed){const entering=$('portalContent').dataset.view!=='documents';$('introVideo').pause();$('researchIntro').hidden=true;$('portalContent').hidden=false;$('portalContent').dataset.view='documents';$('files').hidden=false;renderLicense();if(entering)$('files').scrollIntoView({block:'start'});$('webAuditor').disabled=preview||!!(current.license&&(current.license.enabled!==true||current.license.expired!==false));
+$('webAuditorHelp').textContent=preview?'Web Auditor launch requires a licensed recipient session.':$('webAuditor').disabled?'Your license is inactive. Contact the administrator.':'Access lasts 30 days from your first successful launch. If Sites prompts for sign-in, use your authorized research email.';$('notification').textContent=preview?'Administrator preview — no real signature or download allowance used.':'Administrator email status: '+(current.email_status||'pending');renderExtras((current.extra_files||[]).filter(x=>!x.downloaded_at&&x.filename?.trim().toLowerCase()!=='delivery audit for distribution.xlsm'));$('noDownloads').hidden=!($('bulletin').hidden&&$('instructions').hidden&&$('extraDownloads').hidden)}if(!preview){try{await admin()}catch{}}}
 function renderExtras(files){const root=$('extraList');root.replaceChildren();$('extraDownloads').hidden=!files.length;for(const x of files){const row=document.createElement('div'),b=document.createElement('button');b.textContent='Download '+x.filename;b.disabled=!!x.downloaded_at;row.append(b);if(x.downloaded_at){const label=document.createElement('small');label.textContent=' Already downloaded';row.append(label)}b.onclick=async()=>{b.disabled=true;msg('');try{const blob=await api('extra_download',{id:x.id},true);const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=x.filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);await refresh()}catch(e){msg(e.message);b.disabled=false}};root.append(row)}}
 async function admin(){const data=await api('admin_list');$('admin').hidden=false;const root=$('users');root.replaceChildren();for(const u of data.users){const p=document.createElement('p');p.textContent=u.email+' — '+(u.enabled?'Authorized':'Revoked');const b=document.createElement('button');b.textContent=u.enabled?'Revoke':'Invite again';b.onclick=async()=>{try{const r=await api(u.enabled?'revoke':'invite',{email:u.email});msg(u.enabled?'Access revoked':r.email_sent?'Invitation sent':'Authorized, but email failed');await admin()}catch(e){msg(e.message)}};p.append(' ',b);root.append(p)}}
 run('invite',async()=>{const r=await api('invite',{email:$('inviteEmail').value});msg(r.email_sent?'Invitation sent':'Email authorized, but invitation delivery failed.');await admin()});
@@ -109,6 +109,7 @@ $('sign').onclick=async()=>{
  finally{b.disabled=false}
 };
 $('webAuditor').onclick=()=>{
+  if(preview||current?.approved!==true||current.password_required||current.signed!==true)return;
   const appOrigin='https://crete-more-ticket-extractor.zacwest2010.chatgpt.site';
   const child=window.open(appOrigin+'/research-launch.html','_blank');
   if(!child){msg('Allow pop-ups to open Delivery Auditor.');return;}
@@ -119,6 +120,14 @@ $('webAuditor').onclick=()=>{
     window.removeEventListener('message',handoff);
     clearTimeout(timer);
     try{
+      let access=await api('status');
+      if(access.approved!==true||access.password_required||access.signed!==true)throw Error('Complete password setup and both agreements first.');
+      if(!access.license){
+        try{await api('license_issue');}catch(issueError){
+          access=await api('status');
+          if(!access.license)throw issueError;
+        }
+      }
       const {data:{session},error}=await client.auth.getSession();
       if(error||!session)throw Error('Sign in again before opening Delivery Auditor.');
       child.postMessage({type:'crete:research-session',nonce:event.data.nonce,token:session.access_token},appOrigin);
