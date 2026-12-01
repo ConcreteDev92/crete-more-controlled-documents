@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apply to Concrete Failure Research</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f3f3;color:#202020;font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:2rem auto;padding:1.5rem;background:#fff;border-top:5px solid #751e37}
+h1,h2,h3{line-height:1.2}label{display:block;margin:.75rem 0}input:not([type=checkbox]),textarea{display:block;width:100%;padding:.5rem;font:inherit}
+button{padding:.55rem .8rem;background:#751e37;color:#fff;border:0;border-radius:4px;font:inherit;cursor:pointer}button:disabled{opacity:.55}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;background:#f5f5f5;padding:1rem;font:inherit}
+[hidden]{display:none!important}#feedback{border-left:3px solid #751e37;padding-left:.6rem}
+</style></head><body><main><a href="delivery-auditor.html">Back to Concrete Failure Research</a><h1>Apply to participate</h1>
+<p id="feedback" role="status"></p>
+<section id="account"><h2>Create your research account</h2>
+<form id="register"><label>Email<input name="email" type="email" required autocomplete="username"></label>
+<label>Password<input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+<label>Confirm password<input name="confirmation" type="password" required minlength="12" autocomplete="new-password"></label>
+<p>Use at least 12 characters and no more than 72 UTF-8 bytes.</p><button>Create account</button></form>
+<details><summary>Already have a research account?</summary><form id="signin">
+<label>Email<input name="email" type="email" required autocomplete="username"></label>
+<label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Sign in</button></form></details></section>
+<section id="identity" hidden><p id="email"></p><button id="logout">Sign out</button></section>
+<section id="agreements" hidden><h2>Review and sign both agreements</h2><form id="sign">
+<label>Full legal name<input name="name" required minlength="3" maxlength="200" autocomplete="name"></label>
+<label>Physical mailing address<textarea name="address" minlength="8" maxlength="1000" required autocomplete="street-address"></textarea></label>
+<h3>Nondisclosure agreement</h3><pre id="nda" tabindex="0"></pre>
+<label><input type="checkbox" name="nda_accept" required> I accept the nondisclosure agreement.</label>
+<label>Type your full legal name to sign<input name="nda_signature" required></label>
+<h3>Software use agreement</h3><pre id="use" tabindex="0"></pre>
+<label><input type="checkbox" name="use_accept" required> I accept the software use agreement.</label>
+<label>Type your full legal name to sign<input name="use_signature" required></label>
+<label><input type="checkbox" name="consent" required> I consent to electronic signatures and recording my IP address. My signed agreements and project description will be sent to the research administrator.</label>
+<button>Sign both agreements</button></form></section>
+<section id="project" hidden><h2>Tell us about your project</h2>
+<form id="submit"><label>Brief project description<textarea name="description" rows="5" minlength="20" maxlength="3000" required></textarea></label>
+<p>Describe the placement, the issue you observed, and what records you have. Thanks for keeping personal or confidential information out of this summary.</p><button>Submit project for review</button></form></section>
+<section id="outcome" hidden><h2 id="decision"></h2><p id="next"></p><button id="retry" hidden>Retry notifying the administrator</button><p><a href="delivery-auditor.html#sign-in">Open Research sign-in</a></p></section>
+</main>
+<script type="module" src="assets/participate.js"></script></body></html>
