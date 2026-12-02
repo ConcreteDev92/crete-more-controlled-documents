@@ -28,3 +28,8 @@ button:disabled,.btn:disabled{opacity:1;background:#e5e5e5;color:#595959;border:
 .consultation-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
 .consultation-actions form{margin:0}
 .consultation-actions a{display:inline-block;border-radius:8px;padding:11px 16px;background:#262626;color:#fff;font-weight:650}
+
+.visitor-count-table{border-collapse:collapse;margin:1rem 0;max-width:100%;width:min(100%,560px);font-variant-numeric:tabular-nums}
+.visitor-count-table caption{text-align:left;font-weight:700;margin-bottom:.45rem}
+.visitor-count-table th,.visitor-count-table td{text-align:left;padding:.55rem .45rem;border-bottom:1px solid #ccc}
+.visitor-count-table th:not(:first-child),.visitor-count-table td:not(:first-child){text-align:right}
