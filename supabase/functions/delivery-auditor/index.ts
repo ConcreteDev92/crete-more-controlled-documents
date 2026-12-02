@@ -21,7 +21,7 @@ Deno.serve(async(req)=>{
  if(authError||!user||!user.email||!user.email_confirmed_at)return j({error:"Verified email required"},401);
  const multipart=req.headers.get("content-type")?.startsWith("multipart/form-data");
  const form=multipart?await req.formData():null;
- const body:any=form?{action:form.get("action"),email:form.get("email")}:await req.json(), action=body.action, email=user.email.toLowerCase(), admin=(user.id==="00f98ce0-e4fb-428c-b57d-815c363ec5e2" && email==="crete.morellc@gmail.com") || email===Deno.env.get("ADMIN_EMAIL")?.trim().toLowerCase();
+ const body:any=form?{action:form.get("action"),email:form.get("email")}:await req.json(), action=body.action, email=user.email.toLowerCase(), admin=user.id==="00f98ce0-e4fb-428c-b57d-815c363ec5e2" && email==="crete.morellc@gmail.com" && !!user.email_confirmed_at;
  const check=(r:any)=>{if(r.error)throw Error("Database operation failed");return r.data};
  if(action==="admin_extra_upload"||action==="admin_extra_list"||action==="admin_extra_revoke"||action==="admin_extra_reset"||action==="admin_extra_download"){
  if(!admin)return j({error:"Administrator required"},403);
