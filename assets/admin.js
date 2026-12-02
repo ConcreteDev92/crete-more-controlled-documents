@@ -8,7 +8,37 @@ $('out').onclick=()=>{sessionStorage.removeItem('tb1_admin_token');tok='';locati
 
 
 async function daCall(body){const r=await fetch(U+'/functions/v1/delivery-auditor',{method:'POST',headers:{apikey:K,'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed');return d}
-async function daLoad(){const root=$('da_list');root.replaceChildren();try{const d=await daCall({action:'admin_list'});$('da_authorize').hidden=false;const users=d.users||[];if(!users.length){root.textContent='No authorized recipients yet.';return}for(const u of users){const row=document.createElement('div');row.className='recipient-card';const label=document.createElement('p');label.className='recipient-email';label.textContent=u.email+' — '+(u.enabled?'AUTHORIZED':'REVOKED');const date=document.createElement('small');date.textContent='Added: '+new Date(u.created_at).toLocaleString();const b=document.createElement('button');b.className='btn secondary';b.textContent=u.enabled?'Remove authorization':'Restore authorization';b.onclick=async()=>{if(u.enabled&&!confirm('Remove access for '+u.email+'? Previously downloaded files are not affected.'))return;b.disabled=true;try{await daCall({action:u.enabled?'revoke':'authorize',email:u.email});$('da_msg').textContent=u.enabled?'Authorization removed.':'Authorization restored.';await daLoad()}catch(e){$('da_msg').textContent=e.message}finally{b.disabled=false}};const send=document.createElement('button');send.className='btn';send.textContent='Send invitation';send.disabled=!u.enabled;send.onclick=async()=>{send.disabled=true;try{const x=await daCall({action:'invite',email:u.email});$('da_msg').textContent=x.message||(x.email_sent?'Invitation sent.':'Email delivery failed; authorization remains active.')}catch(e){$('da_msg').textContent=e.message}finally{send.disabled=false}};const actions=document.createElement('div');actions.className='recipient-actions';const reset=document.createElement('button');reset.className='btn secondary';reset.textContent='Reset password';reset.disabled=!u.enabled;reset.onclick=()=>openRecipientReset(u.email);actions.append(b,send,reset);row.append(label,date,actions);renderRecipientLicense(u,row);const extras=document.createElement('details'),summary=document.createElement('summary'),pane=document.createElement('div');extras.className='recipient-extras';summary.textContent='Additional Excel downloads';extras.append(summary,pane);extras.addEventListener('toggle',()=>{if(extras.open)extraPanel(u,pane)});row.append(extras);root.append(row)}}catch(e){$('da_authorize').hidden=true;root.textContent=e.message+' — sign out and sign in again if your session has expired.'}}
+async function daLoad(){
+ const root=$('da_list');
+ root.replaceChildren();
+ try{
+  const {users=[]}=await daCall({action:'admin_list'});
+  if(!users.length){root.textContent='No participants yet.';return;}
+  for(const user of users){
+   const row=document.createElement('section');
+   row.className='recipient-card';
+   const label=document.createElement('h3');
+   label.className='recipient-email';
+   label.textContent=user.email;
+   const date=document.createElement('p');
+   date.textContent=(user.enabled?'Active participant':'Inactive participant')+' · Added '+new Date(user.created_at).toLocaleDateString();
+   const reset=document.createElement('button');
+   reset.className='btn secondary';
+   reset.textContent='Reset password';
+   reset.disabled=!user.enabled;
+   reset.onclick=()=>openRecipientReset(user.email);
+   row.append(label,date,reset);
+   renderRecipientLicense(user,row);
+   const extras=document.createElement('details'),summary=document.createElement('summary'),pane=document.createElement('div');
+   extras.className='recipient-extras';
+   summary.textContent='Additional documents';
+   extras.append(summary,pane);
+   extras.addEventListener('toggle',()=>{if(extras.open)extraPanel(user,pane);});
+   row.append(extras);
+   root.append(row);
+  }
+ }catch(error){root.textContent=error.message;}
+}
 $('da_refresh').onclick=daLoad;
 function confirmedPassword(password, confirmation, required=false) {
   if (password !== confirmation) throw Error('The passwords must match.');
@@ -18,24 +48,6 @@ function confirmedPassword(password, confirmation, required=false) {
   }
   return password;
 }
-
-$('da_authorize').onsubmit=async event=>{
-  event.preventDefault();
-  const button=$('da_add'), feedback=$('da_msg');
-  if (button.disabled) return;
-  button.disabled=true;
-  feedback.textContent='';
-  try {
-    const result=await participationCall({action:'invite',email:$('da_email').value.trim()});
-    feedback.textContent=result.email_sent?'Recipient authorized and setup email sent.':'Recipient authorized. Email delivery failed. Resubmit the address to try again.';
-    event.target.reset();
-    await daLoad();
-  } catch(error) {
-    feedback.textContent=error.message;
-  } finally {
-    button.disabled=false;
-  }
-};
 
 let resetRecipient='';
 function openRecipientReset(email) {
