@@ -1,4 +1,4 @@
-:root{--ink:#111;--bg:#ececec;--card:#fff;--line:#aaa;--muted:#555;--bad:#900;--good:#185b37}
+:root{--ink:#111;--bg:#ececec;--card:#fff;--line:#aaa;--muted:#555;--bad:#595959;--good:#4a4a4a}
 *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:15px/1.45 Arial,sans-serif}
 main{max-width:1050px;margin:auto;padding:24px}.card{background:var(--card);border:1px solid var(--line);padding:20px;margin:14px 0}
 h1,h2,h3{font-family:Arial,sans-serif}.field{display:grid;gap:5px;margin:10px 0}.field input{padding:10px;border:1px solid #777;font:inherit}
