@@ -35,19 +35,9 @@ Deno.serve(async(request)=>{
   if(raw.length>12000)return json({error:"Request is too long."},413);
   const body=JSON.parse(raw);
   const {action}=body;
-  if(action==="list"||action==="decide"||action==="invite"){
+  if(action==="invite")return json({error:"Action retired."},410);
+  if(action==="list"||action==="decide"){
    if(!isAdmin)return json({error:"Administrator access required."},403);
-   if(action==="invite"){
-    const target=typeof body.email==="string"?body.email.trim().toLowerCase():"";
-    if(target===administrator||target.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target))
-     return json({error:"Enter a valid recipient email."},400);
-    const link=await db.auth.admin.generateLink({type:"magiclink",email:target,options:{redirectTo:base+"delivery-auditor.html"}});
-    if(link.error||!link.data.properties?.action_link)return json({error:"Could not create the invitation link."},503);
-    check(await db.from("zw_da_invites").upsert({email:target,enabled:true}));
-    const sent=await emailMessage("participation-invite-"+crypto.randomUUID(),target,"Concrete Failure Research — invitation",
-     "You are authorized to participate in Concrete Failure Research. Open this private link to verify your email, create a password if needed, and complete both agreements.\n\n"+link.data.properties.action_link);
-    return json({authorized:true,email_sent:sent});
-   }
    if(action==="list"){
     const result=await db.from("zw_da_applications").select("id,email,description,status,created_at,decided_at,admin_notified_at,decision_notified_at").order("created_at",{ascending:false}).limit(200);
     return json({applications:check(result)});
