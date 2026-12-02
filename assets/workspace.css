@@ -1,16 +1,22 @@
-html:root{--ink:#192e31;--bg:#eff4f3;--card:#fff;--line:#c9dad6;--muted:#496165;--shadow:0 4px 18px #1833330c;background:#eff4f3;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eff4f3;color:#192e31}
+html:root{--ink:#171717;--bg:#f3f3f3;--card:#fff;--line:#cccccc;--muted:#484848;--shadow:0 4px 18px #1717170c;background:#f3f3f3;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f3f3f3;color:#171717}
 main{max-width:1100px}
-h1,h2,h3{font-family:inherit;letter-spacing:-.018em;color:#192e31}
+h1,h2,h3{font-family:inherit;letter-spacing:-.018em;color:#171717}
 h1{line-height:1.12}
-.card,main>section:not([hidden]),#portalContent>section:not([hidden]){border-color:#c9dad6;border-radius:14px;box-shadow:var(--shadow)}
-button,.btn{border-radius:8px;font-family:inherit;background:#245c52;color:#fff}
-button.secondary,.btn.secondary{background:#edf5f2;color:#214941;border:1px solid #b6cbc6}
-input,textarea,select{font-family:inherit;border-radius:7px;border-color:#9fb7b2}
-:where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #32867b;outline-offset:3px}
-a{color:#1e5d52}
-.recipient-card{border-color:#c9dad6;border-radius:10px;background:#f8fbfa}
+.card,main>section:not([hidden]),#portalContent>section:not([hidden]){border-color:#cccccc;border-radius:14px;box-shadow:var(--shadow)}
+button,.btn{border-radius:8px;font-family:inherit;background:#262626;color:#fff}
+button.secondary,.btn.secondary{background:#f3f3f3;color:#262626;border:1px solid #767676}
+input,textarea,select{font-family:inherit;border-radius:7px;border-color:#767676}
+:where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #595959;outline-offset:3px}
+a{color:#333333}
+.recipient-card{border-color:#cccccc;border-radius:10px;background:#fafafa}
 .recipient-email{overflow-wrap:anywhere}
-#signed-record-list .row{margin-top:10px;padding:14px;border:1px solid #c9dad6;border-radius:10px;background:#f8fbfa}
+#signed-record-list .row{margin-top:10px;padding:14px;border:1px solid #cccccc;border-radius:10px;background:#fafafa}
 #signed-record-list button{margin:4px 8px 4px 0}
 @media(max-width:560px){main{padding-inline:14px}.card{padding:16px}}
+
+
+a{text-underline-offset:.14em}
+:where(input,textarea)::placeholder{color:#595959;opacity:1}
+:where(input[type=checkbox],input[type=radio]){accent-color:#262626}
+button:disabled,.btn:disabled{opacity:1;background:#e5e5e5;color:#595959;border:1px solid #999}
