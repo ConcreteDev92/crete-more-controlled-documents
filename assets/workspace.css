@@ -20,3 +20,11 @@ a{text-underline-offset:.14em}
 :where(input,textarea)::placeholder{color:#595959;opacity:1}
 :where(input[type=checkbox],input[type=radio]){accent-color:#262626}
 button:disabled,.btn:disabled{opacity:1;background:#e5e5e5;color:#595959;border:1px solid #999}
+
+#consultation-open{margin-bottom:1rem}
+#consultation-dialog{width:min(560px,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:1.4rem;border:1px solid #767676;border-radius:14px;background:#fff;color:#171717}
+#consultation-dialog::backdrop{background:#0008}
+#consultation-dialog li+li{margin-top:.35rem}
+.consultation-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+.consultation-actions form{margin:0}
+.consultation-actions a{display:inline-block;border-radius:8px;padding:11px 16px;background:#262626;color:#fff;font-weight:650}

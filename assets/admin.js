@@ -1,8 +1,21 @@
 const U="https://ewyoaxwdrommnpqwsduh.supabase.co",K="sb_publishable_ahIDV7SsJHGwc7HeKQa_8Q_fmrIEuf4",$=x=>document.getElementById(x);
 let tok=sessionStorage.getItem('tb1_admin_token')||'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function signin(){const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:K,'content-type':'application/json'},body:JSON.stringify({email:$('ae').value.trim(),password:$('ap').value})});const d=await r.json();if(!r.ok)throw Error(d.error_description||d.msg||'Sign in failed');tok=d.access_token;sessionStorage.setItem('tb1_admin_token',tok);await enter()}
-async function enter(){if(!tok)return;$('login').hidden=true;$('app').hidden=false;await Promise.all([daLoad(),agLoad(),loadApplications(),loadSignedRecords(true)])}
+async function signin(){const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:K,'content-type':'application/json'},body:JSON.stringify({email:$('ae').value.trim(),password:$('ap').value})});const d=await r.json();if(!r.ok)throw Error(d.error_description||d.msg||'Sign in failed');tok=d.access_token;await enter();if(tok)sessionStorage.setItem('tb1_admin_token',tok)}
+async function enter(){
+ if(!tok)return;
+ const response=await fetch(U+'/auth/v1/user',{headers:{apikey:K,Authorization:'Bearer '+tok}});
+ const user=response.ok?await response.json():null;
+ if(user?.id!=='00f98ce0-e4fb-428c-b57d-815c363ec5e2'||user.email?.toLowerCase()!=='crete.morellc@gmail.com'||!user.email_confirmed_at){
+  sessionStorage.removeItem('tb1_admin_token');
+  tok='';
+  location.replace('delivery-auditor.html#sign-in');
+  return;
+ }
+ $('login').hidden=true;
+ $('app').hidden=false;
+ await Promise.all([daLoad(),agLoad(),loadApplications(),loadSignedRecords(true)]);
+}
 $('li').onclick=()=>signin().catch(e=>$('lm').textContent=e.message);
 $('out').onclick=()=>{sessionStorage.removeItem('tb1_admin_token');tok='';location.reload()};
 
