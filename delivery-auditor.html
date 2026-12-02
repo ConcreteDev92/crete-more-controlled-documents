@@ -9,7 +9,7 @@
 <button id="setupSubmit" type="submit">Create password</button>
 <p id="setupFeedback" role="status"></p>
 </form>
-</section><section id="agreements" hidden><h2>Electronic agreements</h2><p>Your legal name, mailing address, verified email, signature, timestamp and observed IP address are recorded for access control and evidence of execution. Copies are sent to the administrator.</p><label>Full legal name<input id="name" autocomplete="name"></label><label>Mailing address<textarea id="address" autocomplete="street-address"></textarea></label><h3>Nondisclosure agreement</h3><pre id="nda"></pre><label><input type="checkbox" id="na"> I accept the NDA.</label><label>NDA electronic signature (type full legal name)<input id="ns"></label><h3>Software use agreement and limited release</h3><pre id="use"></pre><label><input type="checkbox" id="ua"> I accept the software use agreement and limited release.</label><label>Software agreement electronic signature (type full legal name)<input id="us"></label><label><input type="checkbox" id="consent"> I consent to electronic execution, IP logging and transmission of these signed agreements to Zachary West. I intend both signatures to be binding.</label><div class="sign-actions"><button id="sign" aria-describedby="signFeedback">Execute both agreements</button><div id="signFeedback" role="alert" aria-live="assertive" tabindex="-1"></div></div></section><section id="files" hidden><h2>My Documents Hub</h2><button id="license" hidden>Replace lost license key</button><p id="licenseStatus" role="status" hidden></p><button id="recoverLicense" hidden>Recover existing license</button><pre id="licenseKey" hidden></pre><button id="copyLicense" hidden>Copy license key</button><h3>Available documents</h3><p id="noDownloads" hidden>No documents currently available for download. Contact the administrator for additional access.</p><button id="webAuditor">Delivery Auditor Application</button> <p id="webAuditorHelp" role="status"></p>
+</section><section id="agreements" hidden><h2>Electronic agreements</h2><p>Your legal name, mailing address, verified email, signature, timestamp and observed IP address are recorded for access control and evidence of execution. Copies are sent to the administrator.</p><label>Full legal name<input id="name" autocomplete="name"></label><label>Mailing address<textarea id="address" autocomplete="street-address"></textarea></label><h3>Nondisclosure agreement</h3><pre id="nda"></pre><label><input type="checkbox" id="na"> I accept the NDA.</label><label>NDA electronic signature (type full legal name)<input id="ns"></label><h3>Software use agreement and limited release</h3><pre id="use"></pre><label><input type="checkbox" id="ua"> I accept the software use agreement and limited release.</label><label>Software agreement electronic signature (type full legal name)<input id="us"></label><label><input type="checkbox" id="consent"> I consent to electronic execution, IP logging and transmission of these signed agreements to Zachary West. I intend both signatures to be binding.</label><div class="sign-actions"><button id="sign" aria-describedby="signFeedback">Execute both agreements</button><div id="signFeedback" role="alert" aria-live="assertive" tabindex="-1"></div></div></section><section id="files" hidden><h2>My Documents Hub</h2><button id="license" hidden>Activate Delivery Auditor license</button><p id="licenseStatus" role="status" hidden></p><button id="recoverLicense" hidden>Recover existing license</button><pre id="licenseKey" hidden></pre><button id="copyLicense" hidden>Copy license key</button><h3>Available documents</h3><p id="noDownloads" hidden>No documents currently available for download. Contact the administrator for additional access.</p><button id="webAuditor">Delivery Auditor Application</button> <p id="webAuditorHelp" role="status"></p>
 <button type="button" id="consultation-open" aria-haspopup="dialog">Receive project specific consultation</button>
 <dialog id="consultation-dialog" aria-labelledby="consultation-title">
 <h3 id="consultation-title">Project-specific consultation</h3>
@@ -109,9 +109,24 @@ $('passwordSetupForm').onsubmit=async event=>{
     button.disabled=false;
   }
 };
-run('logout',async()=>{previewSigned=false;$('passwordSetupForm').reset();$('setupFeedback').textContent='';await client.auth.signOut();await refresh()});run('refresh',refresh);run('reload',admin);
-function renderLicense(){const l=current.license;$('license').hidden=preview||!!(l&&(!l.enabled||l.expired));$('license').textContent=l?'Replace lost license key':'Activate Delivery Auditor license';$('recoverLicense').hidden=true;$('licenseStatus').hidden=true;$('licenseKey').hidden=true;$('copyLicense').hidden=true;if(!preview&&l?.enabled&&!l.expired&&l.key){$('licenseKey').textContent=l.key;}}
-run('license',async()=>{const l=current.license;if(l?.key){$('licenseKey').textContent=l.key;$('licenseKey').hidden=false;$('copyLicense').hidden=false;msg('Your existing active license is shown below. Contact the administrator if you need a different key.');return}if(l&&!confirm('Replace your lost license key? The previous key will no longer work.'))return;const r=await api('license_issue',{replace_legacy:!!l});await refresh();$('licenseKey').textContent=r.key;$('licenseKey').hidden=false;$('copyLicense').hidden=false;msg('Keep this license key private.')});
+run('logout',async()=>{previewSigned=false;$('passwordSetupForm').reset();$('setupFeedback').textContent='';await client.auth.signOut();await refresh()});run('refresh',refresh);
+function renderLicense(){const l=current.license;$('license').hidden=preview||!!l;$('recoverLicense').hidden=preview||!l?.enabled||l.expired||!l.key;$('licenseStatus').hidden=true;$('licenseKey').hidden=true;$('copyLicense').hidden=true;if(!preview&&l?.enabled&&!l.expired&&l.key){$('licenseKey').textContent=l.key;}}
+function showLicenseKey(key){
+ $('licenseKey').textContent=key;
+ $('licenseKey').hidden=false;
+ $('copyLicense').hidden=false;
+}
+run('license',async()=>{
+ if(current.license)return;
+ const result=await api('license_issue');
+ await refresh();
+ showLicenseKey(result.key);
+ msg('Keep this license key private.');
+});
+run('recoverLicense',async()=>{
+ const license=current.license;
+ if(license?.enabled&&!license.expired&&license.key)showLicenseKey(license.key);
+});
 run('copyLicense',async()=>{await navigator.clipboard.writeText($('licenseKey').textContent);msg('License key copied.')});
 $('sign').onclick=async()=>{
  const b=$('sign'), feedback=$('signFeedback');
