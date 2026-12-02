@@ -14,7 +14,7 @@ async function enter(){
  }
  $('login').hidden=true;
  $('app').hidden=false;
- await Promise.all([daLoad(),agLoad(),loadApplications(),loadSignedRecords(true)]);
+ await Promise.all([daLoad(),agLoad(),loadApplications(),loadSignedRecords(true),loadVisitorCounts()]);
 }
 $('li').onclick=()=>signin().catch(e=>$('lm').textContent=e.message);
 $('out').onclick=()=>{sessionStorage.removeItem('tb1_admin_token');tok='';location.reload()};
@@ -240,5 +240,50 @@ async function loadSignedRecords(reset=false){
 signedKind.onchange=()=>void loadSignedRecords(true);
 $('refresh-signed-records').onclick=()=>void loadSignedRecords(true);
 signedMore.onclick=()=>void loadSignedRecords();
+
+function visitorTable(caption, columns, rows){
+ const table=document.createElement('table');
+ table.className='visitor-count-table';
+ table.createCaption().textContent=caption;
+ const heading=table.createTHead().insertRow();
+ for(const column of columns){
+  const th=document.createElement('th');
+  th.scope='col';
+  th.textContent=column;
+  heading.append(th);
+ }
+ const body=table.createTBody();
+ for(const row of rows){
+  const line=body.insertRow();
+  for(const value of row)line.insertCell().textContent=value;
+ }
+ return table;
+}
+
+async function loadVisitorCounts(){
+ const refresh=$('visitor-refresh'),status=$('visitor-status'),results=$('visitor-results');
+ if(refresh.disabled)return;
+ refresh.disabled=true;
+ status.textContent='Loading visitor counts…';
+ try{
+  const response=await fetch(U+'/functions/v1/research-visitor-counts',{headers:{apikey:K,Authorization:'Bearer '+tok}});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'Could not load visitor counts.');
+  const format=value=>BigInt(value).toLocaleString('en-US');
+  const summary=visitorTable('Traffic overview',['Period','Unique browsers','Page views'],[
+   ['All time',format(data.visitors),format(data.views)],
+   ['Last 30 days',format(data.visitors_30),format(data.views_30)],
+  ]);
+  const pages=visitorTable('Pages visited in the last 30 days',['Page','Unique browsers','Views'],
+   data.pages.map(row=>[row.page==='landing'?'Research landing page':'Participant registration',format(row.visitors),format(row.views)]));
+  const daily=visitorTable('Daily activity in the last 30 days',['Date','Unique browsers','Views'],
+   data.daily.map(row=>[row.day,format(row.visitors),format(row.views)]));
+  results.replaceChildren(summary);
+  if(data.pages.length)results.append(pages,daily);
+  status.textContent=data.first_day?'Tracking since '+data.first_day+'.':'Tracking is active. No visits have been recorded yet.';
+ }catch(error){status.textContent=error.message;}
+ finally{refresh.disabled=false;}
+}
+$('visitor-refresh').onclick=()=>void loadVisitorCounts();
 
 if(tok)enter().catch(e=>{$('lm').textContent=e.message;$('login').hidden=false;$('app').hidden=true});
