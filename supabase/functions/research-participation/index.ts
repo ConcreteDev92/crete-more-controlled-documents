@@ -8,7 +8,6 @@ const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Header
  "Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store"};
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers});
 const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),v=>v.toString(16).padStart(2,"0")).join("");
-const encoded=(value:string)=>btoa(Array.from(new TextEncoder().encode(value),v=>String.fromCharCode(v)).join(""));
 const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const check=(result:any)=>{if(result.error)throw Error("Database operation failed.");return result.data;};
 async function emailMessage(key:string,recipient:string,subject:string,text:string,attachments?:{filename:string;content:string}[]){
@@ -58,15 +57,24 @@ Deno.serve(async(request)=>{
   const agreement=check(await db.from("zw_da_agreement_versions").select("version,nda,use_text").order("revision",{ascending:false}).limit(1).single());
   const [ndaHash,useHash]=await Promise.all([digest(agreement.nda),digest(agreement.use_text)]);
   let signed=check(await db.from("zw_da_signatures").select("*").eq("user_id",user.id).eq("version",agreement.version).maybeSingle());
-  const signature=()=>signed?.email===email?signed:null;
-  const application=async()=>check(await db.from("zw_da_applications").select("*").eq("user_id",user.id).maybeSingle());
+  const signature=()=>signed?.email===email&&signed.signed_at&&signed.nda_signature&&signed.use_signature?signed:null;
+  async function activate(){
+   if(!signature())return false;
+   if(isAdmin)return true;
+   check(await db.from("zw_da_invites").upsert({email,enabled:true},{onConflict:"email",ignoreDuplicates:true}));
+   const recipient=check(await db.from("zw_da_invites").select("enabled").eq("email",email).single());
+   if(!recipient.enabled)return false;
+   check(await db.from("zw_da_applications").update({status:"approved",decided_at:new Date().toISOString()})
+    .eq("user_id",user.id).eq("email",email).eq("status","pending"));
+   return true;
+  }
   if(action==="status"){
-   const a=await application();
-   return json({email,signed:!!signature(),version:agreement.version,nda:agreement.nda,use:agreement.use_text,
-    nda_hash:ndaHash,use_hash:useHash,application:a?{status:a.status,notified:!!a.admin_notified_at}:null});
+   const approved=await activate();
+   return json({email,signed:!!signature(),approved,version:agreement.version,nda:agreement.nda,use:agreement.use_text,
+    nda_hash:ndaHash,use_hash:useHash,application:signature()?{status:approved?"approved":"denied",notified:true}:null});
   }
   if(action==="sign"){
-   if(signature())return json({signed:true});
+   if(signature())return json({signed:true,approved:await activate()});
    const name=typeof body.name==="string"?body.name.trim():"",address=typeof body.address==="string"?body.address.trim():"";
    if(name.length<3||name.length>200||address.length<8||address.length>1000||body.nda_signature?.trim()!==name||
      body.use_signature?.trim()!==name||body.nda_accept!==true||body.use_accept!==true||body.consent!==true)
@@ -77,41 +85,15 @@ Deno.serve(async(request)=>{
     request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||null;
    const result=await db.from("zw_da_signatures").insert({user_id:user.id,email,version:agreement.version,legal_name:name,
     mailing_address:address,nda_text:agreement.nda,use_text:agreement.use_text,nda_hash:ndaHash,use_hash:useHash,
-    nda_signature:name,use_signature:name,ip_address:ip,email_status:"pending"});
+    nda_signature:name,use_signature:name,ip_address:ip,email_status:"pending"}).select("*").single();
    if(result.error&&result.error.code!=="23505")throw Error("Could not record agreements.");
-   if(result.error){
-    signed=check(await db.from("zw_da_signatures").select("*").eq("user_id",user.id).eq("version",agreement.version).maybeSingle());
-    if(!signature())return json({error:"The signed agreement belongs to a different verified email."},409);
-   }
-   return json({signed:true});
+   signed=result.error?check(await db.from("zw_da_signatures").select("*").eq("user_id",user.id).eq("version",agreement.version).maybeSingle()):result.data;
+   if(!signature())return json({error:"The signed agreement belongs to a different verified email."},409);
+   return json({signed:true,approved:await activate()});
   }
   if(action==="submit"){
    if(!signature())return json({error:"Sign both current agreements first."},403);
-   let a=await application();
-   if(!a){
-    const description=typeof body.description==="string"?body.description.trim():"";
-    if(description.length<20||description.length>3000)return json({error:"Enter a project description of 20 to 3,000 characters."},400);
-    const result=await db.from("zw_da_applications").insert({user_id:user.id,email,signature_id:signed.id,description});
-    if(result.error&&result.error.code!=="23505")throw Error("Could not save the application.");
-    a=await application();
-   }
-   if(!a||a.email!==email)return json({error:"This application is associated with another email."},409);
-   if(a.status!=="pending"||a.admin_notified_at)return json({status:a.status,email_sent:!!a.admin_notified_at});
-   const record=check(await db.from("zw_da_signatures").select("*").eq("id",a.signature_id).eq("user_id",user.id).single());
-   const proof="\n\nVersion: "+record.version+"\nName: "+record.legal_name+"\nAddress: "+record.mailing_address+
-    "\nVerified email: "+record.email+"\nSigned: "+record.signed_at+"\nRecorded IP: "+(record.ip_address||"unavailable")+"\n";
-   const link=base+"admin.html?application="+a.id;
-   const delivered=await emailMessage("participation-request-"+a.id,administrator,"Concrete Failure Research — project application",
-    "Applicant: "+email+"\n\nProject description:\n"+a.description+"\n\nApprove: "+link+"&decision=approved\nDeny: "+link+
-    "&decision=denied\n\nSign into the administrator hub to review and confirm the decision.",[
-    {filename:"Signed-NDA.txt",content:encoded(record.nda_text+proof+"Signature: "+record.nda_signature+"\nSHA-256: "+record.nda_hash)},
-    {filename:"Signed-Software-Use-Agreement.txt",content:encoded(record.use_text+proof+"Signature: "+record.use_signature+"\nSHA-256: "+record.use_hash)},
-   ]);
-   if(delivered){
-    check(await db.from("zw_da_applications").update({admin_notified_at:new Date().toISOString()}).eq("id",a.id));
-    check(await db.from("zw_da_signatures").update({email_status:"sent"}).eq("id",record.id));
-   }
-   return json({status:"pending",email_sent:delivered});
+   return json({status:await activate()?"approved":"denied",email_sent:false});
   }
   return json({error:"Unknown request."},400);
  }catch{return json({error:"The request could not be completed. Please try again."},503);}

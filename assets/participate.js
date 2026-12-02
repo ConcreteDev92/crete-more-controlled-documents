@@ -5,7 +5,6 @@ const key='sb_publishable_ahIDV7SsJHGwc7HeKQa_8Q_fmrIEuf4';
 const client=createClient(url,key);
 const get=id=>document.getElementById(id);
 const notice=message=>{get('feedback').textContent=message};
-const marker='crete-research-application-email';
 let state;
 async function action(name,fields={}){
  const {data:{session}}=await client.auth.getSession();
@@ -22,19 +21,17 @@ async function refresh(){
  const {data:{session}}=await client.auth.getSession();
  get('account').hidden=!!session;
  get('identity').hidden=!session;
- for(const panel of ['agreements','project','outcome'])get(panel).hidden=true;
+ for(const panel of ['agreements','outcome'])get(panel).hidden=true;
  if(!session)return;
  get('email').textContent='Signed in as '+session.user.email;
  state=await action('status');
  if(!state.signed){get('nda').textContent=state.nda;get('use').textContent=state.use;get('agreements').hidden=false;return;}
- if(!state.application){get('project').hidden=false;return;}
  get('outcome').hidden=false;
- const {status,notified}=state.application;
- get('decision').textContent={pending:'Application received',approved:'Project approved',denied:'Application decision'}[status];
- get('next').textContent={pending:'Your project is awaiting review. We will email you when a decision has been made.',
-  approved:'Sign in to the Delivery Auditor using the email and password you created.',
-  denied:'Unfortunately, we are not accepting new projects at this time.'}[status];
- get('retry').hidden=status!=='pending'||notified;
+ get('decision').textContent=state.approved?'Your access is active':'Access unavailable';
+ get('next').textContent=state.approved
+  ?'Open the research portal to launch Delivery Auditor. Your 30-day access starts on your first successful launch.'
+  :'Contact the research administrator about your account.';
+ get('open-portal').hidden=!state.approved;
 }
 function onSubmit(id,handler){
  get(id).onsubmit=async event=>{
@@ -50,9 +47,8 @@ onSubmit('register',async form=>{
  const email=form.get('email').trim().toLowerCase(),password=form.get('password');
  if(password!==form.get('confirmation'))throw Error('Passwords must match.');
  if(new TextEncoder().encode(password).length>72)throw Error('Use a password of no more than 72 UTF-8 bytes.');
- localStorage.setItem(marker,email);
  const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:new URL('delivery-auditor.html',location.href).href}});
- if(error){localStorage.removeItem(marker);throw error;}
+ if(error)throw error;
  if(data.session){await refresh();return;}
  notice('Check your email for the verification link. After verifying, return here and sign in to complete the agreements.');
 });
@@ -67,15 +63,5 @@ onSubmit('sign',async form=>{
  await action('sign',{...values,version:state.version,nda_hash:state.nda_hash,use_hash:state.use_hash});
  await refresh();
 });
-async function submit(description){
- const result=await action('submit',{description});
- notice(result.email_sent?'Your project description and agreements were sent for review.':'Your application is saved. The email notification can be retried.');
- await refresh();
-}
-onSubmit('submit',form=>submit(form.get('description')));
-get('retry').onclick=async()=>{
- get('retry').disabled=true;
- try{await submit('');}catch(error){notice(error.message);}finally{get('retry').disabled=false;}
-};
 get('logout').onclick=async()=>{await client.auth.signOut();notice('');await refresh();};
 refresh().catch(error=>notice(error.message));
