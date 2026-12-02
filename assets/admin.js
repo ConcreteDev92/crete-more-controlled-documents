@@ -1,13 +1,10 @@
-const U="https://ewyoaxwdrommnpqwsduh.supabase.co",K="sb_publishable_ahIDV7SsJHGwc7HeKQa_8Q_fmrIEuf4",BASE="https://ewyoaxwdrommnpqwsduh.supabase.co/functions/v1/secure-tech-bulletin",$=x=>document.getElementById(x);
+const U="https://ewyoaxwdrommnpqwsduh.supabase.co",K="sb_publishable_ahIDV7SsJHGwc7HeKQa_8Q_fmrIEuf4",$=x=>document.getElementById(x);
 let tok=sessionStorage.getItem('tb1_admin_token')||'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function call(body){const r=await fetch(BASE,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed');return d}
 async function signin(){const r=await fetch(U+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:K,'content-type':'application/json'},body:JSON.stringify({email:$('ae').value.trim(),password:$('ap').value})});const d=await r.json();if(!r.ok)throw Error(d.error_description||d.msg||'Sign in failed');tok=d.access_token;sessionStorage.setItem('tb1_admin_token',tok);await enter()}
-async function enter(){if(!tok)return;$('login').hidden=true;$('app').hidden=false;await Promise.all([load(),daLoad(),agLoad(),loadApplications()])}
-async function load(){try{const d=await call({action:'admin_list'});$('list').innerHTML=(d.items||[]).map(x=>'<div class="row"><b>'+esc(x.copy_id)+'</b> - '+esc(x.recipient_name)+' &lt;'+esc(x.recipient_email)+'&gt;<div class="small">Issued '+new Date(x.issued_at).toLocaleString()+' | Signed: '+(x.signed_at?'yes':'no')+' | Opens '+x.open_count+'/'+x.max_opens+' | <span class="status '+(x.revoked_at||x.open_count>=x.max_opens?'bad':'good')+'">'+(x.revoked_at?'REVOKED':x.open_count>=x.max_opens?'LOCKED':'ACTIVE')+'</span></div></div>').join('')||'No controlled copies issued yet.'}catch(e){$('list').textContent=e.message}}
+async function enter(){if(!tok)return;$('login').hidden=true;$('app').hidden=false;await Promise.all([daLoad(),agLoad(),loadApplications(),loadSignedRecords(true)])}
 $('li').onclick=()=>signin().catch(e=>$('lm').textContent=e.message);
 $('out').onclick=()=>{sessionStorage.removeItem('tb1_admin_token');tok='';location.reload()};
-$('issue').onclick=async()=>{try{$('issue').disabled=true;const d=await call({action:'admin_create',recipient_name:$('rn').value.trim(),recipient_email:$('re').value.trim()});const gh=new URL('./',location.href);gh.searchParams.set('t',new URL(d.link).searchParams.get('t'));$('result').innerHTML='<p><b>Secure recipient link</b></p><code id="secureLink">'+esc(gh.href)+'</code><button id="cp" class="btn">Copy Link</button> <span class="small">Copy ID: '+esc(d.copy_id)+'</span>';setTimeout(()=>{$('cp').onclick=async()=>{await navigator.clipboard.writeText(gh.href);$('cp').textContent='Copied'}},0);$('rn').value='';$('re').value='';await load()}catch(e){$('result').textContent=e.message}finally{$('issue').disabled=false}};
 
 
 async function daCall(body){const r=await fetch(U+'/functions/v1/delivery-auditor',{method:'POST',headers:{apikey:K,'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed');return d}
@@ -81,10 +78,8 @@ let agVersion="";
 async function agLoad(){const save=$('ag_save');save.disabled=true;try{const d=await daCall({action:'admin_agreements_get'});agVersion=d.version;$('ag_version').textContent='Current version: '+d.version+' | Published '+new Date(d.created_at).toLocaleString();$('ag_nda').value=d.nda;$('ag_use').value=d.use;$('agreementEditor').hidden=false;save.disabled=false;const h=await daCall({action:'admin_agreements_history'});const root=$('ag_history');root.replaceChildren();for(const v of h.versions){const detail=document.createElement('details'),title=document.createElement('summary'),n=document.createElement('pre'),u=document.createElement('pre');title.textContent=v.version+' — '+new Date(v.created_at).toLocaleString();n.textContent='NDA\n'+v.nda;u.textContent='Software usage agreement\n'+v.use_text;n.style.whiteSpace=u.style.whiteSpace='pre-wrap';detail.append(title,n,u);root.append(detail)}}catch(e){$('ag_msg').textContent=e.message;if(!agVersion)$('agreementEditor').hidden=true}}
 $('ag_reload').onclick=()=>{if(confirm('Reload current agreements and discard unsaved edits?'))agLoad()};
 $('ag_save').onclick=async()=>{if(!confirm('Publish these agreement texts as a new version? Recipients will need to sign the revised agreements before further protected access. Prior signed records and download limits are preserved.'))return;const b=$('ag_save');b.disabled=true;try{const d=await daCall({action:'admin_agreements_publish',expected_version:agVersion,nda:$('ag_nda').value,use:$('ag_use').value});await agLoad();$('ag_msg').textContent=d.unchanged?'No changes to publish.':'Published successfully: '+d.version}catch(e){$('ag_msg').textContent=e.message}finally{b.disabled=false}};
-$('preview_bulletin').onclick=async()=>{const b=$('preview_bulletin');b.disabled=true;try{const d=await call({action:'admin_preview_document'});const root=$('preview_doc');root.replaceChildren();const frame=document.createElement('iframe');frame.title='Controlled technical bulletin preview';frame.setAttribute('sandbox','');frame.style.width='100%';frame.style.height='75vh';frame.srcdoc='<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui;padding:24px;line-height:1.6}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px}.notice{border:1px solid #999;padding:12px}.eq{background:#eee;padding:8px}</style><p>ADMINISTRATOR PREVIEW — NO RECIPIENT OPEN CONSUMED</p>'+d.html;root.append(frame);root.hidden=false;$('preview_msg').textContent='Document loaded from the protected viewer service.'}catch(e){$('preview_msg').textContent=e.message}finally{b.disabled=false}};
 async function extraPanel(u,pane){pane.replaceChildren();const note=document.createElement('p');note.textContent='Each assigned file is private to this recipient and may be downloaded once. Maximum 20 MB per file.';const file=document.createElement('input');file.type='file';file.accept='.xlsx,.xlsm,.xlsb,.xls';file.disabled=!u.enabled;const add=document.createElement('button');add.className='btn';add.textContent='Assign spreadsheet';add.disabled=!u.enabled;const status=document.createElement('p');status.setAttribute('role','status');const list=document.createElement('div');pane.append(note,file,add,status,list);add.onclick=async()=>{if(!file.files[0]){status.textContent='Choose an Excel file first.';return}if(file.files[0].size>20971520){status.textContent='Maximum file size is 20 MB.';return}if(!confirm('Assign '+file.files[0].name+' exclusively to '+u.email+'?'))return;add.disabled=true;try{const data=new FormData();data.append('action','admin_extra_upload');data.append('email',u.email);data.append('file',file.files[0]);const r=await fetch(U+'/functions/v1/delivery-auditor',{method:'POST',headers:{apikey:K,authorization:'Bearer '+tok},body:data});const d=await r.json();if(!r.ok)throw Error(d.error||'Upload failed');file.value='';status.textContent='Spreadsheet assigned.';await loadExtras()}catch(e){status.textContent=e.message}finally{add.disabled=!u.enabled}};async function loadExtras(){list.replaceChildren();try{const d=await daCall({action:'admin_extra_list',email:u.email});for(const x of d.files){const row=document.createElement('div'),label=document.createElement('p');label.textContent=x.filename+' — '+(!x.enabled?'Revoked':x.downloaded_at?'Downloaded '+new Date(x.downloaded_at).toLocaleString():'Available');row.append(label);for(const [action,title] of [['admin_extra_download','Test download'],['admin_extra_reset','Restore download allowance'],['admin_extra_revoke','Revoke file']]){const b=document.createElement('button');b.className='btn secondary';b.textContent=title;b.disabled=action==='admin_extra_reset'?(!x.enabled||!x.downloaded_at):action==='admin_extra_revoke'?!x.enabled:false;b.onclick=async()=>{if(action!=='admin_extra_download'&&!confirm(title+' for '+x.filename+'?'))return;b.disabled=true;try{if(action==='admin_extra_download'){const r=await fetch(U+'/functions/v1/delivery-auditor',{method:'POST',headers:{apikey:K,'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({action,email:u.email,id:x.id})});if(!r.ok)throw Error((await r.json()).error||'Download failed');const link=document.createElement('a');link.href=URL.createObjectURL(await r.blob());link.download=x.filename;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);b.disabled=false}else{await daCall({action,email:u.email,id:x.id});await loadExtras()}status.textContent='Operation completed.'}catch(e){status.textContent=e.message;b.disabled=false}};row.append(b)}list.append(row)}if(!d.files.length)list.textContent='No additional spreadsheets assigned.'}catch(e){status.textContent=e.message}}await loadExtras()}
 function renderRecipientLicense(u,row){const l=u.license,box=document.createElement('div'),p=document.createElement('p');box.className='recipient-license';p.className='recipient-license-status';p.textContent='Workbook license: '+(!l?'Not issued':!l.enabled?'REVOKED':l.expired?'EXPIRED':'ACTIVE');box.append(p);if(l){const key=document.createElement('code');key.style.overflowWrap='anywhere';key.textContent=l.key||'Existing license number unavailable for display. The original key can be recovered by the recipient, or you can issue a replacement below.';box.append(key);const controls=document.createElement('div');controls.className='recipient-actions';box.append(controls);if(l.key){const c=document.createElement('button');c.className='btn secondary';c.textContent='Copy license';c.onclick=async()=>{await navigator.clipboard.writeText(l.key);c.textContent='Copied'};controls.append(c)}for(const [action,title] of [['admin_license_revoke','Revoke license'],['admin_license_replace','Issue replacement license']]){const b=document.createElement('button');b.className='btn secondary';b.textContent=title;b.disabled=action==='admin_license_revoke'?!l.enabled:!u.enabled;b.onclick=async()=>{if(!confirm(title+' for '+u.email+'? The previous key will no longer unlock the spreadsheet.'))return;b.disabled=true;try{await daCall({action,email:u.email});$('da_msg').textContent=title+' completed.';await daLoad()}catch(e){$('da_msg').textContent=e.message;b.disabled=false}};controls.append(b)}}row.append(box)}
-if(tok)enter().catch(e=>{$('lm').textContent=e.message;$('login').hidden=false;$('app').hidden=true});
 async function participationCall(body){
  const response=await fetch(U+'/functions/v1/research-participation',{method:'POST',
   headers:{apikey:K,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -130,3 +125,95 @@ async function loadApplications(){
  }catch(error){feedback.textContent=error.message;}
 }
 $('participationRefresh').onclick=()=>void loadApplications();
+
+const signedRecords=$('signed-record-list');
+const signedStatus=$('signed-record-status');
+const signedKind=$('signed-record-kind');
+const signedMore=$('more-signed-records');
+let signedOffset=0,signedRequest=0;
+
+async function signedAgreementRequest(action,kind,fields={}){
+ const response=await fetch(U+'/functions/v1/research-signed-agreements',{
+  method:'POST',headers:{apikey:K,Authorization:'Bearer '+tok,'Content-Type':'application/json'},
+  body:JSON.stringify({action,kind,...fields}),
+ });
+ if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'Unable to open the signed record.');}
+ return response;
+}
+function showSignedAgreement(tab, record, type){
+ const doc=tab.document;
+ doc.title=(type==='nda'?'Signed NDA':'Signed software use agreement')+' — '+record.legal_name;
+ doc.head.insertAdjacentHTML('beforeend',`<style>
+ body{font:16px/1.55 system-ui,sans-serif;max-width:850px;margin:2rem auto;padding:0 1rem;color:#181818}
+ h1,h2{line-height:1.2}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}dt{font-weight:700}
+ dd{margin:0 0 .6rem;white-space:pre-wrap;overflow-wrap:anywhere}button{font:inherit;padding:.55rem}
+ @media print{button{display:none}body{margin:0;max-width:none}}
+ </style>`);
+ const add=(tag,value,parent=doc.body)=>{
+  const el=doc.createElement(tag);el.textContent=value;parent.append(el);return el;
+ };
+ doc.body.replaceChildren();
+ add('button','Print / Save as PDF').onclick=()=>tab.print();
+ add('h1',type==='nda'?'Signed nondisclosure agreement':'Signed software use agreement');
+ const details=add('dl','');
+ for(const [label,value] of [
+  ['Legal name',record.legal_name],['Verified email',record.email],['Mailing address',record.mailing_address],
+  ['Agreement version',record.version],['Signed at (UTC)',record.signed_at],
+  ['Electronic signature',record[type+'_signature']],['Recorded IP address',record.ip_address],['SHA-256 of agreement text',record[type+'_hash']],
+ ]){
+  add('dt',label,details);add('dd',value||'—',details);
+ }
+ add('h2','Agreement as signed');
+ add('pre',record[type+'_text']||'');
+}
+async function openSignedRecord(kind,id,type){
+ const tab=window.open('','_blank');
+ if(!tab){signedStatus.textContent='Allow pop-ups to open the signed agreement.';return;}
+ tab.opener=null;
+ try{
+  const response=await signedAgreementRequest('read',kind,{id});
+  if(tab.closed)return;
+  if(kind==='earlier'){
+   const pdf=URL.createObjectURL(await response.blob());
+   tab.location.href=pdf;
+   setTimeout(()=>URL.revokeObjectURL(pdf),60000);
+  }else showSignedAgreement(tab,(await response.json()).record,type);
+ }catch(error){tab.close();signedStatus.textContent=error.message;}
+}
+async function loadSignedRecords(reset=false){
+ if(reset){signedRecords.replaceChildren();signedOffset=0;}
+ const sequence=++signedRequest,kind=signedKind.value;
+ signedMore.disabled=true;
+ signedStatus.textContent='Loading signed agreements…';
+ try{
+  const response=await signedAgreementRequest('list',kind,{offset:signedOffset});
+  const {records,next}=await response.json();
+  if(sequence!==signedRequest)return;
+  for(const record of records){
+   const row=document.createElement('section');row.className='row';
+   const title=document.createElement('h3');
+   title.textContent=kind==='research'?record.legal_name:record.signer_name||record.recipient_name;
+   const details=document.createElement('p');
+   const email=kind==='research'?record.email:record.signer_email||record.recipient_email;
+   const version=kind==='research'?record.version:record.acceptance_text_version;
+   details.textContent=email+' · '+version+' · '+new Date(record.signed_at).toLocaleString();
+   row.append(title,details);
+   const choices=kind==='research'?[['nda','View signed NDA'],['use','View signed software use agreement']]:[['','Open saved PDF']];
+   for(const [type,label] of choices){
+    const button=document.createElement('button');
+    button.type='button';button.className='btn secondary';button.textContent=label;
+    button.onclick=()=>void openSignedRecord(kind,record.id,type);
+    row.append(button);
+   }
+   signedRecords.append(row);
+  }
+  signedStatus.textContent=signedRecords.childElementCount?'':'No signed records available.';
+  signedOffset=next;signedMore.hidden=next===null;
+ }catch(error){if(sequence===signedRequest)signedStatus.textContent=error.message;}
+ finally{if(sequence===signedRequest)signedMore.disabled=false;}
+}
+signedKind.onchange=()=>void loadSignedRecords(true);
+$('refresh-signed-records').onclick=()=>void loadSignedRecords(true);
+signedMore.onclick=()=>void loadSignedRecords();
+
+if(tok)enter().catch(e=>{$('lm').textContent=e.message;$('login').hidden=false;$('app').hidden=true});
