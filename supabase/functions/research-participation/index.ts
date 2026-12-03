@@ -62,6 +62,8 @@ Deno.serve(async(request)=>{
    if(!signature())return false;
    if(isAdmin)return true;
    check(await db.from("zw_da_invites").upsert({email,enabled:true},{onConflict:"email",ignoreDuplicates:true}));
+   check(await db.from("zw_da_invites").update({enabled:true})
+    .eq("email",email).eq("enabled",false).lt("account_removed_at",user.created_at));
    const recipient=check(await db.from("zw_da_invites").select("enabled").eq("email",email).single());
    if(!recipient.enabled)return false;
    check(await db.from("zw_da_applications").update({status:"approved",decided_at:new Date().toISOString()})
@@ -83,6 +85,8 @@ Deno.serve(async(request)=>{
     return json({error:"The agreements changed. Reload and review the current versions."},409);
    const ip=request.headers.get("cf-connecting-ip")||request.headers.get("x-real-ip")||
     request.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||null;
+   check(await db.from("zw_da_access").upsert({user_id:user.id,email,approved:false},
+    {onConflict:"user_id",ignoreDuplicates:true}));
    const result=await db.from("zw_da_signatures").insert({user_id:user.id,email,version:agreement.version,legal_name:name,
     mailing_address:address,nda_text:agreement.nda,use_text:agreement.use_text,nda_hash:ndaHash,use_hash:useHash,
     nda_signature:name,use_signature:name,ip_address:ip,email_status:"pending"}).select("*").single();
