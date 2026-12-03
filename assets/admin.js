@@ -40,7 +40,23 @@ async function daLoad(){
    reset.textContent='Reset password';
    reset.disabled=!user.enabled;
    reset.onclick=()=>openRecipientReset(user.email);
-   row.append(label,date,reset);
+   const remove=document.createElement('button');
+   remove.className='btn secondary';
+   remove.textContent='Remove account';
+   remove.onclick=async()=>{
+    if(!confirm('Remove '+user.email+' from Supabase? This ends their current access. They can register again with the same email through a new invitation.'))return;
+    remove.disabled=true;
+    const message=$('da_msg');
+    try{
+     await daCall({action:'admin_remove_account',email:user.email});
+     await daLoad();
+     message.textContent='Account removed for '+user.email+'.';
+    }catch(error){
+     message.textContent=error.message;
+     remove.disabled=false;
+    }
+   };
+   row.append(label,date,reset,remove);
    renderRecipientLicense(user,row);
    const extras=document.createElement('details'),summary=document.createElement('summary'),pane=document.createElement('div');
    extras.className='recipient-extras';
