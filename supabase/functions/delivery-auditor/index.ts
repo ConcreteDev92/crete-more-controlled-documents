@@ -86,7 +86,7 @@ Deno.serve(async(req)=>{
  if(action==="admin_license_revoke"||action==="admin_license_replace"){
  if(!admin)return j({error:"Administrator required"},403);
  const target=String(body.email||"").trim().toLowerCase();
- const rows=check(await db.from("zw_da_licenses").select("user_id,email,key_hash").eq("email",target));
+ const rows=check(await db.from("zw_da_licenses").select("user_id,email,key_hash").eq("email",target).order("issued_at",{ascending:false}).limit(1));
  if(rows.length!==1)return j({error:"No unique assigned license found"},404);
  const l=rows[0];
  if(action==="admin_license_revoke"){check(await db.from("zw_da_licenses").update({enabled:false}).eq("user_id",l.user_id));return j({ok:true});}
@@ -125,8 +125,35 @@ Deno.serve(async(req)=>{
  if(data.users.length<pageSize)return j({error:"No existing account for this recipient. Assign an initial password or send an invitation."},404);
  }
  }
+ if(action==="admin_remove_account"){
+  if(!admin)return j({error:"Administrator required"},403);
+  const target=String(body.email||"").trim().toLowerCase();
+  if(!target||target===email||target===Deno.env.get("ADMIN_EMAIL")?.trim().toLowerCase())
+   return j({error:"Choose a recipient account other than an administrator."},400);
+  const invite=check(await db.from("zw_da_invites").select("email").eq("email",target).maybeSingle());
+  if(!invite)return j({error:"Recipient not found."},404);
+
+  const pageSize=100;
+  let recipientId:string|undefined;
+  for(let page=1;;page++){
+   const {data,error}=await db.auth.admin.listUsers({page,perPage:pageSize});
+   if(error)return j({error:"Recipient account lookup failed."},502);
+   recipientId=data.users.find(account=>account.email?.toLowerCase()===target)?.id;
+   if(recipientId||data.users.length<pageSize)break;
+  }
+  if(recipientId===user.id)return j({error:"Administrator accounts cannot be removed here."},403);
+  if(recipientId){
+   const result=await db.auth.admin.deleteUser(recipientId,true);
+   if(result.error)return j({error:"Could not remove the Supabase account."},502);
+  }
+  check(await db.from("zw_da_licenses").update({enabled:false}).eq("email",target));
+  check(await db.from("zw_da_extra_files").update({enabled:false}).eq("email",target));
+  check(await db.from("zw_da_access").update({approved:false,approved_at:null}).eq("email",target));
+  check(await db.from("zw_da_invites").update({enabled:false,account_removed_at:new Date().toISOString()}).eq("email",target));
+  return j({ok:true});
+ }
  if(action==="admin_list"&&!admin)return j({error:"Administrator required"},403);
- if(action==="admin_list"){const users=check(await db.from("zw_da_invites").select("*").order("created_at",{ascending:false}));const licenses=check(await db.from("zw_da_licenses").select("email,enabled,expires_at,issued_at,key_ciphertext"));return j({users:await Promise.all(users.map(async(u:any)=>({...u,license:await licenseView(licenses.find((l:any)=>l.email===u.email))})))});}
+ if(action==="admin_list"){const users=check(await db.from("zw_da_invites").select("*").or("enabled.eq.true,account_removed_at.is.null").order("created_at",{ascending:false}));const licenses=check(await db.from("zw_da_licenses").select("email,enabled,expires_at,issued_at,key_ciphertext"));return j({users:await Promise.all(users.map(async(u:any)=>({...u,license:await licenseView(licenses.find((l:any)=>l.email===u.email&&l.enabled)||licenses.find((l:any)=>l.email===u.email&&(!u.account_removed_at||l.issued_at>u.account_removed_at)))})))});}
  if(["authorize","revoke","invite"].includes(action))return j({error:"Action retired."},410);
  const invite=check(await db.from("zw_da_invites").select("enabled").eq("email",email).maybeSingle());
  if(!invite?.enabled)return j({approved:false,registered:false});
